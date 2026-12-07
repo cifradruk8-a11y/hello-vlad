@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Дашборд">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Мій дашборд</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f4f3f0; --surface:#fcfcfb; --border:#e4e2dc;
+  --text:#0b0b0b; --text-2:#52514e; --muted:#8a8984; --grid:#ebeae5;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a;
+  --good:#0f7a3a; --good-bg:#e5f4ea; --warn:#a35a00; --bad:#c03232;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#121211; --surface:#1a1a19; --border:#2c2b29;
+    --text:#f0efec; --text-2:#c3c2b7; --muted:#8d8c85; --grid:#2a2927;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70;
+    --good:#4cc77a; --good-bg:#16301f; --warn:#e5a243; --bad:#ef7676;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#121211; --surface:#1a1a19; --border:#2c2b29;
+  --text:#f0efec; --text-2:#c3c2b7; --muted:#8d8c85; --grid:#2a2927;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70;
+  --good:#4cc77a; --good-bg:#16301f; --warn:#e5a243; --bad:#ef7676;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+header h1{font-size:24px;margin:0;letter-spacing:-.01em}
+header .date{color:var(--text-2)}
+header .sp{flex:1}
+.status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--good)} .dot.busy{background:var(--warn)} .dot.err{background:var(--bad)}
+button{font:inherit;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--text);color:var(--surface);border-color:var(--text)}
+button.ghost{border-color:transparent;background:transparent;color:var(--text-2);padding:4px 8px}
+button.danger{color:var(--bad)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-2);margin:30px 0 12px;font-weight:600}
+.grid{display:grid;gap:14px}
+.g-habits{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.g-2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:760px){.g-2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;min-width:0}
+.card h3{margin:0 0 4px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card h3 .sp{flex:1}
+.sub{color:var(--text-2);font-size:13px}
+.hero{font-size:44px;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:8px 0 2px;font-variant-numeric:tabular-nums}
+.hero small{font-size:16px;font-weight:500;color:var(--text-2);margin-left:4px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--text-2)}
+.stats b{display:block;color:var(--text);font-size:16px;font-variant-numeric:tabular-nums}
+.milestone{display:inline-block;margin-top:10px;font-size:12px;padding:3px 8px;border-radius:999px;background:var(--good-bg);color:var(--good)}
+.bar{height:8px;border-radius:999px;background:var(--grid);overflow:hidden;margin-top:10px}
+.bar>i{display:block;height:100%;width:0;background:var(--s1);border-radius:999px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:640px){.kpis{grid-template-columns:minmax(0,1fr)}}
+.kpi .hero{font-size:34px}
+.chart{width:100%;margin-top:10px;position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--text-2);margin-top:6px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .1s;z-index:50;white-space:nowrap}
+.tip.on{opacity:1}
+form.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:end}
+label{font-size:12px;color:var(--text-2);display:flex;flex-direction:column;gap:3px}
+input,select{font:inherit;padding:7px 9px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);min-width:0}
+input[type=number]{width:90px}
+ul.list{list-style:none;margin:12px 0 0;padding:0;font-size:14px}
+ul.list li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--grid);align-items:center}
+ul.list li .sp{flex:1}
+ul.list .m{color:var(--text-2);font-variant-numeric:tabular-nums}
+dialog{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);max-width:520px;width:calc(100% - 32px);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog h3{margin:0 0 12px}
+dialog label{margin-bottom:10px}
+dialog input{width:100%}
+dialog .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.note{font-size:12px;color:var(--muted);margin:4px 0 10px}
+.empty{color:var(--muted);font-size:13px;padding:20px 0;text-align:center}
+/* --- refresh --- */
+:root{--radius:18px;--s5:#d84f86;--s4:#eda100;--s7:#6250d6;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--s5:#e070a0;--s4:#c98500;--s7:#9085e9;--shadow:none}}
+:root[data-theme="dark"]{--s5:#e070a0;--s4:#c98500;--s7:#9085e9;--shadow:none}
+.card{box-shadow:var(--shadow)}
+header h1{font-size:28px;letter-spacing:-.02em}
+.today{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.tile .lbl{font-size:12px;color:var(--text-2)}
+.ring{display:block}
+.ring text{font-variant-numeric:tabular-nums}
+.habit-top{display:flex;gap:16px;align-items:center;margin-top:8px}
+.over{color:var(--bad)!important}
+.pill{display:inline-block;font-size:12px;padding:3px 8px;border-radius:999px;background:var(--grid);color:var(--text-2)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.pill.good{background:var(--good-bg);color:var(--good)}
+.cats{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.cat{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.cat .t{height:10px;border-radius:999px;background:var(--grid);overflow:hidden}
+.cat .t i{display:block;height:100%;border-radius:999px;background:var(--s2)}
+.cat .v{font-variant-numeric:tabular-nums;color:var(--text-2)}
+.in{color:var(--good)} .out{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Мій дашборд</h1>
+    <span class="date" id="today"></span>
+    <span class="sp"></span>
+    <span class="status"><span class="dot" id="dot"></span><span id="statusText">Завантаження…</span></span>
+    <button id="themeBtn" class="ghost" title="Тема">◐</button>
+    <button id="settingsBtn">Налаштування</button>
+  </header>
+
+  <h2>Сьогодні</h2>
+  <div class="today" id="todayTiles"></div>
+
+  <h2>Звички</h2>
+  <div class="grid g-habits" id="habits"></div>
+
+  <h2>Спорт</h2>
+  <div class="grid g-2">
+    <div class="card">
+      <h3>Цей тиждень</h3>
+      <div class="sub" id="sportGoal"></div>
+      <div class="hero" id="sportWeek"></div>
+      <div class="bar"><i id="sportBar"></i></div>
+      <div class="stats" id="sportStats"></div>
+      <form class="row" id="workoutForm">
+        <label>Дата<input type="date" name="date" required></label>
+        <label>Вид<input name="type" list="types" placeholder="Біг" required style="width:120px"></label>
+        <label>Хвилин<input type="number" name="minutes" min="1" required></label>
+        <button class="primary">Додати</button>
+        <datalist id="types"></datalist>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Хвилин тренувань на тиждень</h3>
+      <div class="sub">Останні 8 тижнів</div>
+      <div class="chart" id="sportChart"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Останні тренування</h3>
+    <ul class="list" id="workoutList"></ul>
+  </div>
+
+  <h2>Їжа</h2>
+  <div class="grid g-2">
+    <div class="card">
+      <h3>Сьогодні з'їдено</h3>
+      <div class="sub" id="foodGoal"></div>
+      <div class="hero" id="foodToday"></div>
+      <div class="bar"><i id="foodBar" style="background:var(--s4)"></i></div>
+      <div class="cats" id="foodMacros"></div>
+      <form class="row" id="foodForm">
+        <label>Дата<input type="date" name="date" required></label>
+        <label>Що їв<input name="name" placeholder="Омлет з 3 яєць" required style="width:170px"></label>
+        <label>Ккал<input type="number" name="kcal" min="0" required></label>
+        <label>Білки, г<input type="number" name="p" min="0" step="0.1" style="width:72px"></label>
+        <label>Жири, г<input type="number" name="f" min="0" step="0.1" style="width:72px"></label>
+        <label>Вугл., г<input type="number" name="c" min="0" step="0.1" style="width:72px"></label>
+        <button class="primary">Додати</button>
+      </form>
+      <ul class="list" id="foodList"></ul>
+    </div>
+    <div class="card">
+      <h3>Калорії на день</h3>
+      <div class="sub">Останні 14 днів</div>
+      <div class="chart" id="foodChart"></div>
+      <div class="stats" id="foodStats"></div>
+    </div>
+  </div>
+
+  <h2>Сон</h2>
+  <div class="grid g-2">
+    <div class="card">
+      <h3>Остання ніч</h3>
+      <div class="sub" id="sleepGoal"></div>
+      <div class="hero" id="sleepToday"></div>
+      <div class="bar"><i id="sleepBar" style="background:var(--s7)"></i></div>
+      <div class="stats" id="sleepStats"></div>
+      <form class="row" id="sleepForm">
+        <label>Ранок (дата)<input type="date" name="date" required></label>
+        <label>Спав, год<input type="number" name="hours" min="0" max="24" step="0.25" required></label>
+        <button class="primary">Зберегти</button>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Годин сну</h3>
+      <div class="sub">Останні 14 ночей</div>
+      <div class="chart" id="sleepChart"></div>
+    </div>
+  </div>
+
+  <h2>Робота і Claude</h2>
+  <div class="kpis">
+    <div class="card kpi"><h3>Робота сьогодні</h3><div class="hero" id="workToday"></div><div class="sub" id="workAvg"></div></div>
+    <div class="card kpi"><h3>Claude сьогодні</h3><div class="hero" id="claudeToday"></div><div class="sub" id="claudeAvg"></div></div>
+    <div class="card kpi"><h3>Частка Claude у роботі</h3><div class="hero" id="claudeShare"></div><div class="sub">за останні 14 днів</div></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Години на день <span class="sp"></span></h3>
+    <div class="sub">Останні 14 днів</div>
+    <div class="legend"><span style="--c:var(--s1)">Робота</span><span style="--c:var(--s2)">Claude</span></div>
+    <div class="chart" id="workChart"></div>
+    <form class="row" id="dayForm">
+      <label>Дата<input type="date" name="date" required></label>
+      <label>Робота, год<input type="number" name="work" min="0" max="24" step="0.25" required></label>
+      <label>Claude, год (необов'язково)<input type="number" name="claude" min="0" max="24" step="0.25" placeholder="авто"></label>
+      <button class="primary">Зберегти день</button>
+    </form>
+    <p class="note" id="claudeNote"></p>
+  </div>
+
+  <h2>Дзвінки і батьки</h2>
+  <div class="grid g-habits" id="parentsCards"></div>
+  <div class="grid g-2" style="margin-top:14px">
+    <div class="card">
+      <h3>Дзвінки</h3>
+      <div class="stats" id="callStats" style="margin-top:4px"></div>
+      <form class="row" id="callForm">
+        <label>Дата<input type="date" name="date" required></label>
+        <label>З ким<input name="who" list="whoList" placeholder="Мама" required style="width:130px"></label>
+        <label>Як<select name="type"><option>Дзвінок</option><option>Відеодзвінок</option><option>Повідомлення</option><option>Зустріч</option></select></label>
+        <label>Хвилин<input type="number" name="minutes" min="0"></label>
+        <button class="primary">Додати</button>
+        <datalist id="whoList"></datalist>
+      </form>
+      <ul class="list" id="callList"></ul>
+    </div>
+    <div class="card">
+      <h3>Хвилин розмов на день</h3>
+      <div class="sub">Останні 14 днів</div>
+      <div class="chart" id="callChart"></div>
+    </div>
+  </div>
+
+  <h2>Фінанси</h2>
+  <div class="kpis">
+    <div class="card kpi"><h3>Дохід за місяць</h3><div class="hero" id="finIn"></div><div class="sub" id="finInSub"></div></div>
+    <div class="card kpi"><h3>Витрати за місяць</h3><div class="hero" id="finOut"></div><div class="sub" id="finOutSub"></div></div>
+    <div class="card kpi"><h3>Залишок</h3><div class="hero" id="finBal"></div><div class="sub" id="finBalSub"></div></div>
+  </div>
+  <div class="grid g-2" style="margin-top:14px">
+    <div class="card">
+      <h3>Дохід і витрати по місяцях</h3>
+      <div class="sub">Останні 6 місяців, ₴</div>
+      <div class="legend"><span style="--c:var(--s3)">Дохід</span><span style="--c:var(--s2)">Витрати</span></div>
+      <div class="chart" id="finChart"></div>
+    </div>
+    <div class="card">
+      <h3>Куди йдуть гроші</h3>
+      <div class="sub" id="finCatSub">Витрати цього місяця за категоріями</div>
+      <div class="cats" id="finCats"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Операції</h3>
+    <form class="row" id="finForm">
+      <label>Дата<input type="date" name="date" required></label>
+      <label>Тип<select name="kind"><option value="out">Витрата</option><option value="in">Дохід</option></select></label>
+      <label>Сума, ₴<input type="number" name="amount" min="1" step="1" required style="width:110px"></label>
+      <label>Категорія<input name="cat" list="finCatsList" placeholder="Їжа" required style="width:130px"></label>
+      <label>Коментар<input name="note" placeholder="необов'язково" style="width:160px"></label>
+      <button class="primary">Додати</button>
+      <datalist id="finCatsList"></datalist>
+    </form>
+    <ul class="list" id="finList"></ul>
+  </div>
+
+  <h2>Instagram</h2>
+  <div class="grid g-2">
+    <div class="card">
+      <h3>Сьогодні в Instagram</h3>
+      <div class="sub" id="instaLimit"></div>
+      <div class="hero" id="instaToday"></div>
+      <div class="bar"><i id="instaBar" style="background:var(--s5)"></i></div>
+      <div class="stats" id="instaStats"></div>
+      <form class="row" id="instaForm">
+        <label>Дата<input type="date" name="date" required></label>
+        <label>Хвилин<input type="number" name="minutes" min="0" max="1440" required></label>
+        <button class="primary">Зберегти</button>
+      </form>
+      <p class="note">Де взяти число: iPhone → Параметри → Екранний час → Уся активність → Instagram.</p>
+    </div>
+    <div class="card">
+      <h3>Хвилин в Instagram на день</h3>
+      <div class="sub">Останні 14 днів</div>
+      <div class="chart" id="instaChart"></div>
+    </div>
+  </div>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<dialog id="lock">
+  <form id="lockForm">
+    <h3 id="lockTitle">Введи пароль</h3>
+    <p class="note" id="lockText"></p>
+    <label>Пароль<input id="lockPw" type="password" autocomplete="current-password" required></label>
+    <label id="lockPw2Wrap">Повтори пароль<input id="lockPw2" type="password" autocomplete="new-password"></label>
+    <label style="flex-direction:row;align-items:center;gap:8px"><input id="lockRemember" type="checkbox" checked style="width:auto"> Запам'ятати на цьому пристрої</label>
+    <p class="note" id="lockErr" style="color:var(--bad)"></p>
+    <div class="actions"><button class="primary">Відкрити</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings">
+  <h3>Налаштування</h3>
+  <p class="note">Щоб зміни зберігались у хмару (GitHub), вкажи репозиторій і токен. Токен зберігається лише в цьому браузері.</p>
+  <label>Власник (GitHub username)<input id="sOwner"></label>
+  <label>Репозиторій<input id="sRepo"></label>
+  <label>Fine-grained токен (Contents: read & write лише для цього репо)<input id="sToken" type="password" autocomplete="off"></label>
+  <label>Ціль: хвилин спорту на тиждень<input id="sGoalSport" type="number" min="0"></label>
+  <label>Ціль: годин роботи на день<input id="sGoalWork" type="number" min="0" step="0.5"></label>
+  <label>Ліміт: хвилин Instagram на день<input id="sGoalInsta" type="number" min="0"></label>
+  <label>Ціль: ккал на день<input id="sGoalKcal" type="number" min="0"></label>
+  <label>Ціль: білка на день, г<input id="sGoalProtein" type="number" min="0"></label>
+  <label>Ціль: годин сну<input id="sGoalSleep" type="number" min="0" step="0.5"></label>
+  <label>Батьки (через кому, як підписані в дзвінках)<input id="sParents" placeholder="Мама, Тато"></label>
+  <label>Нагадати, якщо не говорив із батьками довше ніж, днів<input id="sParentsDays" type="number" min="1"></label>
+  <h3 style="margin-top:18px">Нова звичка</h3>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <input id="nhIcon" placeholder="🍬" style="width:56px">
+    <input id="nhName" placeholder="Без цукру" style="flex:1;min-width:140px">
+    <input id="nhCost" type="number" placeholder="₴/день" style="width:90px">
+    <button id="nhAdd" type="button">Додати</button>
+  </div>
+  <div class="actions">
+    <button type="button" id="sClose">Скасувати</button>
+    <button type="button" class="primary" id="sSave">Зберегти</button>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+};
+const DAY = 864e5;
+const iso = d => { const x = new Date(d); x.setMinutes(x.getMinutes()-x.getTimezoneOffset()); return x.toISOString().slice(0,10); };
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const todayISO = iso(new Date());
+const daysBetween = (a,b) => Math.round((parse(b)-parse(a))/DAY);
+const fmtH = h => { if(h==null) return '—'; const hh = Math.floor(h), mm = Math.round((h-hh)*60); return mm ? `${hh} год ${mm} хв` : `${hh} год`; };
+const fmtDate = s => parse(s).toLocaleDateString('uk-UA',{day:'numeric',month:'short'});
+const plural = (n, one, few, many) => { const a=Math.abs(n)%100, b=a%10; if(a>10&&a<20) return many; if(b===1) return one; if(b>=2&&b<=4) return few; return many; };
+
+// ---------- config & storage ----------
+function guessRepo(){
+  const h = location.hostname;
+  if(h.endsWith('.github.io')) return { owner: h.split('.')[0], repo: location.pathname.split('/').filter(Boolean)[0] || h };
+  return { owner:'', repo:'' };
+}
+let cfg = Object.assign(guessRepo(), LS.get('dash.cfg', {}));
+let data = null, claudeAuto = {}, claudeUpdated = null;
+
+const b64enc = s => btoa(unescape(encodeURIComponent(s)));
+const b64dec = s => decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
+const api = (path, opts={}) => fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}`, {
+  ...opts, headers: { 'Accept':'application/vnd.github+json', ...(cfg.token ? {'Authorization':`Bearer ${cfg.token}`} : {}), ...(opts.headers||{}) }
+});
+
+function setStatus(kind, text){ $('#dot').className = 'dot ' + kind; $('#statusText').textContent = text; }
+
+async function loadFile(path){
+  if(cfg.owner && cfg.repo && cfg.token){
+    const r = await api(path + '?t=' + Date.now(), {cache:'no-store'});
+    if(r.ok){ const j = await r.json(); return JSON.parse(b64dec(j.content)); }
+    if(r.status === 404) return null;
+    throw new Error('GitHub ' + r.status);
+  }
+  const r = await fetch(path + '?t=' + Date.now(), {cache:'no-store'});
+  return r.ok ? r.json() : null;
+}
+
+// ---------- encryption (AES-GCM, key from password via PBKDF2) ----------
+const TE = new TextEncoder(), TD = new TextDecoder();
+const bytesToB64 = b => { let s = ''; new Uint8Array(b).forEach(x => s += String.fromCharCode(x)); return btoa(s); };
+const b64ToBytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+let password = LS.get('dash.pw', null) || (() => { try{ return sessionStorage.getItem('dash.pw'); }catch{ return null; } })();
+let salt = null;
+async function deriveKey(pw, s){
+  const base = await crypto.subtle.importKey('raw', TE.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name:'PBKDF2', salt:s, iterations:250000, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+}
+async function encryptData(obj){
+  if(!salt) salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, await deriveKey(password, salt), TE.encode(JSON.stringify(obj)));
+  return { encrypted: true, kdf: 'PBKDF2-SHA256-250000', salt: bytesToB64(salt), iv: bytesToB64(iv), data: bytesToB64(ct) };
+}
+async function decryptData(raw, pw){
+  const s = b64ToBytes(raw.salt);
+  const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv: b64ToBytes(raw.iv) }, await deriveKey(pw, s), b64ToBytes(raw.data));
+  salt = s; return JSON.parse(TD.decode(pt));
+}
+function askPassword(create, error){
+  return new Promise(resolve => {
+    const d = $('#lock');
+    $('#lockTitle').textContent = create ? 'Придумай пароль' : 'Введи пароль';
+    $('#lockText').textContent = create
+      ? 'Ним шифруються твої дані перед збереженням на GitHub. Без пароля їх ніхто не прочитає, але й відновити їх без нього неможливо. Запиши його.'
+      : 'Дані зашифровані. Введи пароль, щоб їх побачити.';
+    $('#lockPw2Wrap').style.display = create ? '' : 'none';
+    $('#lockErr').textContent = error || '';
+    $('#lockPw').value = ''; $('#lockPw2').value = '';
+    d.oncancel = e => e.preventDefault();
+    d.showModal();
+    $('#lockForm').onsubmit = e => {
+      e.preventDefault();
+      const pw = $('#lockPw').value;
+      if(pw.length < 6){ $('#lockErr').textContent = 'Мінімум 6 символів'; return; }
+      if(create && pw !== $('#lockPw2').value){ $('#lockErr').textContent = 'Паролі не збігаються'; return; }
+      if($('#lockRemember').checked) LS.set('dash.pw', pw); else { localStorage.removeItem('dash.pw'); try{ sessionStorage.setItem('dash.pw', pw); }catch{} }
+      d.close(); resolve(pw);
+    };
+  });
+}
+async function unlock(raw){
+  if(!raw || !raw.encrypted){
+    if(!password) password = await askPassword(true);
+    return { obj: raw, needsEncrypt: true };
+  }
+  let err = '';
+  for(;;){
+    if(!password) password = await askPassword(false, err);
+    try{ return { obj: await decryptData(raw, password), needsEncrypt: false }; }
+    catch{ password = null; localStorage.removeItem('dash.pw'); err = 'Невірний пароль'; }
+  }
+}
+
+async function load(){
+  let needsEncrypt = false;
+  try{
+    const raw = await loadFile('data.json');
+    ({ obj: data, needsEncrypt } = await unlock(raw));
+    await loadFeeds();
+    const c = await loadFile('claude.json').catch(()=>null);
+    if(c){ claudeAuto = c.days || {}; claudeUpdated = c.updated; }
+    LS.set('dash.cache', {data, claudeAuto, claudeUpdated});
+    setStatus(cfg.token ? 'ok' : '', cfg.token ? 'Синхронізовано з GitHub' : 'Лише перегляд — додай токен у налаштуваннях');
+  }catch(e){
+    const c = LS.get('dash.cache', null);
+    if(c){ ({data, claudeAuto, claudeUpdated} = c); }
+    setStatus('err', 'Офлайн: показую кеш (' + e.message + ')');
+  }
+  if(!data) data = { goals:{workoutMinPerWeek:150, workHoursPerDay:8, instagramMaxPerDay:45, kcalPerDay:2400, proteinPerDay:130, sleepHours:8, parents:['Мама','Тато'], parentsEveryDays:2},
+    habits:[{id:'smoke', name:'Без куріння', icon:'🚭', since:todayISO, perDayCost:0, resets:[]}, {id:'alcohol', name:'Без алкоголю', icon:'🍃', since:todayISO, perDayCost:0, resets:[]}],
+    workouts:[], days:[], finance:[] };
+  data.goals = { kcalPerDay:2400, proteinPerDay:130, sleepHours:8, parents:['Мама','Тато'], parentsEveryDays:2, ...data.goals };
+  const pending = LS.get('dash.pending', null);
+  if(pending){ data = pending; save(); }
+  else if(needsEncrypt && cfg.token) save();
+  render();
+}
+
+let saveTimer;
+function save(){
+  LS.set('dash.pending', data);
+  LS.set('dash.cache', {data, claudeAuto, claudeUpdated});
+  if(!(cfg.owner && cfg.repo && cfg.token)){ setStatus('err', 'Не збережено в хмару — додай токен'); return; }
+  setStatus('busy', 'Зберігаю…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try{
+      const head = await api('data.json?t=' + Date.now(), {cache:'no-store'});
+      const sha = head.ok ? (await head.json()).sha : undefined;
+      const r = await api('data.json', { method:'PUT', body: JSON.stringify({
+        message: 'dashboard: update ' + new Date().toISOString().slice(0,16).replace('T',' '),
+        content: b64enc(JSON.stringify(await encryptData(data), null, 2) + '\n'), ...(sha ? {sha} : {})
+      })});
+      if(!r.ok) throw new Error('GitHub ' + r.status);
+      localStorage.removeItem('dash.pending');
+      setStatus('ok', 'Збережено в GitHub');
+    }catch(e){ setStatus('err', 'Помилка збереження: ' + e.message + ' (зміни в черзі)'); }
+  }, 600);
+}
+const mutate = fn => { fn(); data.days.sort((a,b)=>a.date.localeCompare(b.date)); data.workouts.sort((a,b)=>a.date.localeCompare(b.date)); render(); save(); };
+
+// ---------- tooltip ----------
+const tip = $('#tip');
+function showTip(e, html){ tip.innerHTML = html; tip.classList.add('on'); const x = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8); tip.style.left = x + 'px'; tip.style.top = (e.clientY - tip.offsetHeight - 12) + 'px'; }
+const hideTip = () => tip.classList.remove('on');
+
+// ---------- bar chart (grouped, single axis) ----------
+function barChart(el, { labels, series, unit, goal, fmt = v => v }){
+  const W = Math.max(el.clientWidth, 280), H = 220, P = {t:12, r:8, b:26, l:34};
+  const max = Math.max(goal || 0, ...series.flatMap(s => s.values.map(v => v || 0)), 1);
+  const step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+  const iw = W - P.l - P.r, ih = H - P.t - P.b, gw = iw / labels.length;
+  const bw = Math.min(22, (gw - 6) / series.length - 2);
+  const y = v => P.t + ih - (v / top) * ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for(let v = 0; v <= top + 1e-9; v += step){
+    s += `<line x1="${P.l}" x2="${W-P.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>`;
+    s += `<text x="${P.l-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${+v.toFixed(2)}</text>`;
+  }
+  if(goal){ s += `<line x1="${P.l}" x2="${W-P.r}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--text-2)" stroke-dasharray="4 4"/><text x="${W-P.r}" y="${y(goal)-5}" text-anchor="end" font-size="11" fill="var(--text-2)">ціль ${goal}</text>`; }
+  const every = Math.ceil(labels.length / Math.floor(iw / 46));
+  labels.forEach((lab, i) => {
+    const gx = P.l + i * gw, total = series.length * (bw + 2) - 2, x0 = gx + (gw - total) / 2;
+    series.forEach((se, k) => {
+      const v = se.values[i] || 0; if(!v) return;
+      const x = x0 + k * (bw + 2), h = Math.max(ih * v / top, 2), r = Math.min(4, bw/2, h);
+      s += `<path d="M${x},${P.t+ih} V${P.t+ih-h+r} Q${x},${P.t+ih-h} ${x+r},${P.t+ih-h} H${x+bw-r} Q${x+bw},${P.t+ih-h} ${x+bw},${P.t+ih-h+r} V${P.t+ih} Z" fill="${se.color}"/>`;
+    });
+    if(i % every === 0) s += `<text x="${gx+gw/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--muted)">${lab.short}</text>`;
+    s += `<rect class="hit" data-i="${i}" x="${gx}" y="${P.t}" width="${gw}" height="${ih}" fill="transparent"/>`;
+  });
+  s += `<line x1="${P.l}" x2="${W-P.r}" y1="${P.t+ih}" y2="${P.t+ih}" stroke="var(--muted)"/></svg>`;
+  el.innerHTML = s;
+  el.querySelectorAll('.hit').forEach(r => {
+    r.addEventListener('mousemove', e => { const i = +r.dataset.i; r.setAttribute('fill','var(--grid)'); r.setAttribute('fill-opacity','.5');
+      showTip(e, `<b>${labels[i].long}</b><br>` + series.map(se => `${se.name}: ${fmt(se.values[i] || 0)}`).join('<br>')); });
+    r.addEventListener('mouseleave', () => { r.setAttribute('fill','transparent'); hideTip(); });
+  });
+}
+function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(x || 1))), n = x / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+
+// ---------- render ----------
+function render(){
+  $('#today').textContent = new Date().toLocaleDateString('uk-UA',{weekday:'long', day:'numeric', month:'long'});
+  renderToday(); renderHabits(); renderSport(); renderFood(); renderSleep(); renderWork(); renderCalls(); renderFinance(); renderInsta();
+}
+
+// ---------- feeds: files n8n will write later (feeds/food.json, feeds/calls.json, feeds/sleep.json) ----------
+let feeds = {};
+async function loadFeeds(){
+  feeds = {};
+  for(const n of ['food', 'calls', 'sleep']){
+    const f = await loadFile(`feeds/${n}.json`).catch(() => null);
+    if(!f) continue;
+    let v = f;
+    if(f.encrypted){ try{ const s = b64ToBytes(f.salt); v = JSON.parse(TD.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:b64ToBytes(f.iv)}, await deriveKey(password, s), b64ToBytes(f.data)))); }catch{ v = null; } }
+    const items = Array.isArray(v) ? v : v?.items;
+    if(Array.isArray(items)) feeds[n] = items.map(x => ({ ...x, auto: true }));
+  }
+}
+const last14 = () => { const a = []; for(let i = 13; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate() - i); a.push(iso(d)); } return a; };
+const dayLabels = ds => ds.map(d => ({ short: parse(d).getDate() + '', long: parse(d).toLocaleDateString('uk-UA',{weekday:'short', day:'numeric', month:'short'}) }));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- food ----------
+const allFood = () => [...(data.food || []), ...(feeds.food || [])];
+function renderFood(){
+  const g = data.goals, food = allFood(), today = food.filter(x => x.date === todayISO);
+  const tot = k => today.reduce((s,x) => s + (+x[k] || 0), 0);
+  const kcal = tot('kcal'), goal = g.kcalPerDay || 0;
+  $('#foodGoal').textContent = goal ? `Ціль: ${goal} ккал` : 'Ціль не задана';
+  $('#foodToday').innerHTML = `<span class="${goal && kcal > goal * 1.1 ? 'over' : ''}">${Math.round(kcal)}</span><small>ккал</small>`;
+  $('#foodBar').style.width = goal ? Math.min(100, kcal / goal * 100) + '%' : '0';
+  const macros = [['Білки','p', g.proteinPerDay], ['Жири','f'], ['Вуглеводи','c']];
+  $('#foodMacros').innerHTML = macros.map(([n,k,t]) => { const v = tot(k); const max = t || Math.max(tot('p'), tot('f'), tot('c'), 1);
+    return `<div class="cat"><span>${n}</span><span class="t"><i style="width:${Math.min(100, v/max*100)}%;background:var(--s4)"></i></span><span class="v">${Math.round(v)} г${t ? ` / ${t}` : ''}</span></div>`; }).join('');
+  $('#foodList').innerHTML = today.length ? today.map(x => `<li><span>${esc(x.name)}</span><span class="sp"></span><span class="m">${Math.round(x.kcal)} ккал${x.p != null ? ` · Б${Math.round(x.p)} Ж${Math.round(x.f||0)} В${Math.round(x.c||0)}` : ''}</span>
+    ${x.auto ? '<span class="pill">авто</span>' : `<button class="ghost" data-food="${data.food.indexOf(x)}" title="Видалити">✕</button>`}</li>`).join('') : '<li class="empty">Сьогодні ще нічого не внесено</li>';
+  const ds = last14(), vals = ds.map(d => { const v = food.filter(x => x.date === d).reduce((s,x) => s + (+x.kcal || 0), 0); return v || null; });
+  barChart($('#foodChart'), { labels: dayLabels(ds), series: [{name:'Ккал', color:'var(--s4)', values: vals}], goal, fmt: v => Math.round(v) + ' ккал' });
+  const known = vals.filter(v => v), avg = known.length ? Math.round(known.reduce((s,v)=>s+v,0) / known.length) : null;
+  const prot = ds.map(d => food.filter(x => x.date === d).reduce((s,x) => s + (+x.p || 0), 0)).filter(v => v), pAvg = prot.length ? Math.round(prot.reduce((s,v)=>s+v,0) / prot.length) : null;
+  $('#foodStats').innerHTML = `<div><b>${avg ?? '—'}</b>ккал в середньому</div><div><b>${pAvg ?? '—'}${pAvg != null ? ' г' : ''}</b>білка в середньому</div><div><b>${known.length}</b>днів із записами</div>`;
+}
+$('#foodForm').addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target), num = k => f.get(k) === '' ? undefined : +f.get(k);
+  mutate(() => { data.food = data.food || []; data.food.push(Object.fromEntries(Object.entries({ date: f.get('date'), name: f.get('name').trim(), kcal: +f.get('kcal'), p: num('p'), f: num('f'), c: num('c') }).filter(([,v]) => v !== undefined))); });
+  ['name','kcal','p','f','c'].forEach(k => e.target[k].value = ''); });
+$('#foodList').addEventListener('click', e => { const b = e.target.closest('[data-food]'); if(b) mutate(() => data.food.splice(+b.dataset.food, 1)); });
+
+// ---------- sleep ----------
+function sleepFor(date){ const d = data.days.find(x => x.date === date); if(d?.sleep != null) return d.sleep; return (feeds.sleep || []).find(x => x.date === date)?.hours ?? null; }
+function renderSleep(){
+  const goal = data.goals.sleepHours || 0, ds = last14(), vals = ds.map(sleepFor), lastNight = vals.at(-1);
+  $('#sleepGoal').textContent = goal ? `Ціль: ${goal} год` : '';
+  $('#sleepToday').innerHTML = lastNight != null ? `<span class="${goal && lastNight < goal - 1 ? 'over' : ''}">${fmtH(lastNight)}</span>` : '—';
+  $('#sleepBar').style.width = goal && lastNight != null ? Math.min(100, lastNight / goal * 100) + '%' : '0';
+  const known = vals.filter(v => v != null), avg = known.length ? known.reduce((s,v)=>s+v,0) / known.length : null;
+  const debt = goal ? known.slice(-7).reduce((s,v) => s + Math.max(0, goal - v), 0) : 0;
+  $('#sleepStats').innerHTML = `<div><b>${fmtH(avg)}</b>середнє</div><div><b>${known.filter(v => goal && v >= goal).length}/${known.length}</b>ночей з ціллю</div><div><b>${fmtH(debt)}</b>недосип за 7 ночей</div>`;
+  barChart($('#sleepChart'), { labels: dayLabels(ds), series: [{name:'Сон', color:'var(--s7)', values: vals}], goal, fmt: fmtH });
+}
+$('#sleepForm').addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target), date = f.get('date');
+  mutate(() => { let d = data.days.find(x => x.date === date); if(!d){ d = {date}; data.days.push(d); } d.sleep = +f.get('hours'); });
+  e.target.hours.value = ''; });
+
+// ---------- calls & parents ----------
+const allCalls = () => [...(data.calls || []), ...(feeds.calls || [])].sort((a,b) => a.date.localeCompare(b.date));
+function renderCalls(){
+  const calls = allCalls(), parents = data.goals.parents || [], every = data.goals.parentsEveryDays || 0;
+  $('#parentsCards').innerHTML = parents.map(p => {
+    const mine = calls.filter(c => c.who.toLowerCase() === p.toLowerCase()), last = mine.at(-1);
+    const ago = last ? daysBetween(last.date, todayISO) : null, late = every && (ago == null || ago > every);
+    const month = mine.filter(c => c.date.startsWith(todayISO.slice(0,7)));
+    const mins = month.reduce((s,c) => s + (+c.minutes || 0), 0);
+    return `<div class="card"><h3>${p === parents[0] ? '👩' : '👨'} ${esc(p)}<span class="sp"></span>${late ? '<span class="pill bad">час подзвонити</span>' : last ? '<span class="pill good">на зв\'язку</span>' : ''}</h3>
+      <div class="hero">${ago == null ? '—' : ago === 0 ? 'сьогодні' : ago}<small>${ago > 0 ? plural(ago,'день тому','дні тому','днів тому') : ''}</small></div>
+      <div class="sub">${last ? `Останній контакт: ${last.type || 'Дзвінок'}, ${fmtDate(last.date)}` : 'Ще немає записів'}</div>
+      <div class="stats"><div><b>${month.length}</b>контактів цього місяця</div><div><b>${mins}</b>хв розмов</div></div></div>`;
+  }).join('') || '<div class="card empty">Вкажи батьків у налаштуваннях</div>';
+  const ws = weekStart(todayISO), week = calls.filter(c => weekStart(c.date) === ws);
+  $('#callStats').innerHTML = `<div><b>${calls.filter(c => c.date === todayISO).length}</b>сьогодні</div><div><b>${week.length}</b>за тиждень</div><div><b>${week.reduce((s,c) => s + (+c.minutes || 0), 0)}</b>хв за тиждень</div>`;
+  $('#whoList').innerHTML = [...new Set([...parents, ...calls.map(c => c.who)])].map(w => `<option value="${esc(w)}">`).join('');
+  const list = calls.slice(-8).reverse();
+  $('#callList').innerHTML = list.length ? list.map(c => `<li><span class="m">${fmtDate(c.date)}</span><span>${esc(c.who)}</span><span class="m">${c.type || 'Дзвінок'}</span><span class="sp"></span><span class="m">${c.minutes ? c.minutes + ' хв' : ''}</span>
+    ${c.auto ? '<span class="pill">авто</span>' : `<button class="ghost" data-call="${data.calls.indexOf(c)}" title="Видалити">✕</button>`}</li>`).join('') : '<li class="empty">Ще немає дзвінків</li>';
+  const ds = last14();
+  barChart($('#callChart'), { labels: dayLabels(ds), series: [{name:'Хвилин', color:'var(--s1)', values: ds.map(d => calls.filter(c => c.date === d).reduce((s,c) => s + (+c.minutes || 0), 0) || null)}], fmt: v => v + ' хв' });
+}
+$('#callForm').addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target);
+  mutate(() => { data.calls = data.calls || []; data.calls.push({ date: f.get('date'), who: f.get('who').trim(), type: f.get('type'), ...(f.get('minutes') !== '' ? {minutes: +f.get('minutes')} : {}) }); data.calls.sort((a,b) => a.date.localeCompare(b.date)); });
+  e.target.minutes.value = ''; });
+$('#callList').addEventListener('click', e => { const b = e.target.closest('[data-call]'); if(b && confirm('Видалити запис?')) mutate(() => data.calls.splice(+b.dataset.call, 1)); });
+
+const money = n => Math.round(n).toLocaleString('uk-UA') + ' ₴';
+const DEFAULT_CATS = { out: ['Їжа','Кафе','Транспорт','Житло','Комуналка','Підписки','Здоров\'я','Одяг','Розваги','Подарунки','Інше'], in: ['Клієнти (ФОП)','Оренда','Інше'] };
+function renderFinance(){
+  const fin = data.finance || [], month = todayISO.slice(0,7);
+  const sum = (m, k) => fin.filter(t => t.date.startsWith(m) && t.kind === k).reduce((s,t) => s + t.amount, 0);
+  const prev = (() => { const d = parse(month + '-01'); d.setMonth(d.getMonth() - 1); return iso(d).slice(0,7); })();
+  const inc = sum(month,'in'), out = sum(month,'out'), bal = inc - out;
+  const pIn = sum(prev,'in'), pOut = sum(prev,'out');
+  const delta = (a, b) => b ? `${a >= b ? '+' : '−'}${Math.abs(Math.round((a-b)/b*100))}% до минулого місяця` : 'минулий місяць без даних';
+  $('#finIn').textContent = money(inc); $('#finInSub').textContent = delta(inc, pIn);
+  $('#finOut').textContent = money(out); $('#finOutSub').textContent = delta(out, pOut);
+  $('#finBal').innerHTML = `<span class="${bal < 0 ? 'over' : ''}">${money(bal)}</span>`;
+  $('#finBalSub').textContent = inc ? `відкладено ${Math.round(bal / inc * 100)}% доходу` : 'внеси дохід, щоб бачити %';
+  const months = []; for(let i = 5; i >= 0; i--){ const d = parse(month + '-01'); d.setMonth(d.getMonth() - i); months.push(iso(d).slice(0,7)); }
+  barChart($('#finChart'), { labels: months.map(m => { const d = parse(m + '-01'); return { short: d.toLocaleDateString('uk-UA',{month:'short'}), long: d.toLocaleDateString('uk-UA',{month:'long', year:'numeric'}) }; }),
+    series: [{name:'Дохід', color:'var(--s3)', values: months.map(m => sum(m,'in'))}, {name:'Витрати', color:'var(--s2)', values: months.map(m => sum(m,'out'))}], fmt: money });
+  const byCat = {}; fin.filter(t => t.date.startsWith(month) && t.kind === 'out').forEach(t => byCat[t.cat] = (byCat[t.cat] || 0) + t.amount);
+  const cats = Object.entries(byCat).sort((a,b) => b[1] - a[1]), top = cats[0]?.[1] || 1;
+  $('#finCats').innerHTML = cats.length ? cats.map(([c,v]) => `<div class="cat"><span>${c}</span><span class="t"><i style="width:${v/top*100}%"></i></span><span class="v">${money(v)} · ${Math.round(v/out*100)}%</span></div>`).join('') : '<div class="empty">Цього місяця витрат ще немає</div>';
+  const used = [...new Set(fin.map(t => t.cat))];
+  $('#finCatsList').innerHTML = [...new Set([...used, ...DEFAULT_CATS.out, ...DEFAULT_CATS.in])].map(c => `<option value="${c}">`).join('');
+  const list = fin.slice(-10).reverse();
+  $('#finList').innerHTML = list.length ? list.map(t => `<li><span class="m">${fmtDate(t.date)}</span><span>${t.cat}${t.note ? ` <span class="m">· ${t.note}</span>` : ''}</span><span class="sp"></span>
+    <span class="${t.kind === 'in' ? 'in' : 'out'}" style="font-variant-numeric:tabular-nums">${t.kind === 'in' ? '+' : '−'}${money(t.amount)}</span>
+    <button class="ghost" data-fdel="${fin.indexOf(t)}" title="Видалити">✕</button></li>`).join('') : '<li class="empty">Ще немає операцій</li>';
+}
+$('#finForm').addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target);
+  mutate(() => { data.finance = data.finance || []; data.finance.push({ date: f.get('date'), kind: f.get('kind'), amount: +f.get('amount'), cat: f.get('cat').trim(), ...(f.get('note').trim() ? {note: f.get('note').trim()} : {}) });
+    data.finance.sort((a,b) => a.date.localeCompare(b.date)); });
+  e.target.amount.value = ''; e.target.note.value = ''; });
+$('#finList').addEventListener('click', e => { const b = e.target.closest('[data-fdel]'); if(b && confirm('Видалити операцію?')) mutate(() => data.finance.splice(+b.dataset.fdel, 1)); });
+
+function ring(pct, color, big, small, size = 92){
+  const r = size/2 - 7, c = 2*Math.PI*r, p = Math.max(0, Math.min(1, pct || 0));
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--grid)" stroke-width="8"/>
+    ${p > 0 ? `<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round"
+      stroke-dasharray="${c*p} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/>` : ''}
+    <text x="50%" y="${small ? '48%' : '54%'}" text-anchor="middle" font-size="${size*.24}" font-weight="700" fill="var(--text)">${big}</text>
+    ${small ? `<text x="50%" y="66%" text-anchor="middle" font-size="11" fill="var(--text-2)">${small}</text>` : ''}
+  </svg>`;
+}
+const nextMilestone = d => [1,3,7,14,30,60,90,180,365,730,1095].find(m => m > d) || d + 365;
+const prevMilestone = d => [0,1,3,7,14,30,60,90,180,365,730,1095].filter(m => m <= d).pop();
+function instaFor(date){ return data.days.find(x => x.date === date)?.insta ?? null; }
+
+function renderToday(){
+  const tiles = data.habits.map(h => {
+    const d = Math.max(0, daysBetween(h.since, todayISO)), lo = prevMilestone(d), hi = nextMilestone(d);
+    return `<div class="tile">${ring((d - lo) / (hi - lo), 'var(--good)', d, plural(d,'день','дні','днів'))}<div class="lbl">${h.icon || ''} ${h.name}</div></div>`;
+  });
+  const goal = data.goals.workoutMinPerWeek || 0, ws = weekStart(todayISO);
+  const sport = data.workouts.filter(w => weekStart(w.date) === ws).reduce((s,w) => s + w.minutes, 0);
+  tiles.push(`<div class="tile">${ring(goal ? sport/goal : 0, 'var(--s1)', sport, 'хв / тиждень')}<div class="lbl">🏃 Спорт${goal ? ` · ${Math.round(sport/goal*100)}%` : ''}</div></div>`);
+  const work = data.days.find(x => x.date === todayISO)?.work, wg = data.goals.workHoursPerDay || 8;
+  tiles.push(`<div class="tile">${ring(work ? work/wg : 0, 'var(--s3)', work != null ? +work.toFixed(1) : '—', 'год')}<div class="lbl">💼 Робота</div></div>`);
+  const cl = claudeFor(todayISO);
+  tiles.push(`<div class="tile">${ring(work && cl ? cl/work : (cl ? cl/wg : 0), 'var(--s2)', cl != null ? +cl.toFixed(1) : '—', 'год')}<div class="lbl">✳️ Claude</div></div>`);
+  { const m = todayISO.slice(0,7), f = (data.finance || []).filter(t => t.date.startsWith(m));
+    const inc = f.filter(t => t.kind === 'in').reduce((s,t) => s + t.amount, 0), out = f.filter(t => t.kind === 'out').reduce((s,t) => s + t.amount, 0);
+    const k = Math.abs(inc - out) >= 1000 ? Math.round((inc - out) / 1000) + 'k' : Math.round(inc - out);
+    tiles.push(`<div class="tile">${ring(inc ? out/inc : 0, inc && out > inc ? 'var(--bad)' : 'var(--s3)', k, inc ? `витрачено ${Math.round(out/inc*100)}%` : '₴')}<div class="lbl">💰 Залишок місяця</div></div>`); }
+  const ins = instaFor(todayISO), il = data.goals.instagramMaxPerDay || 0;
+  tiles.push(`<div class="tile">${ring(il && ins != null ? ins/il : 0, ins != null && il && ins > il ? 'var(--bad)' : 'var(--s5)', ins ?? '—', il ? `з ${il} хв` : 'хв')}<div class="lbl">📱 Instagram</div></div>`);
+  const kc = allFood().filter(x => x.date === todayISO).reduce((s,x) => s + (+x.kcal || 0), 0), kg = data.goals.kcalPerDay || 0;
+  tiles.push(`<div class="tile">${ring(kg ? kc/kg : 0, kg && kc > kg * 1.1 ? 'var(--bad)' : 'var(--s4)', Math.round(kc), kg ? `з ${kg} ккал` : 'ккал')}<div class="lbl">🍽 Їжа</div></div>`);
+  const sl = sleepFor(todayISO), sg = data.goals.sleepHours || 8;
+  tiles.push(`<div class="tile">${ring(sl != null ? sl/sg : 0, 'var(--s7)', sl != null ? +sl.toFixed(1) : '—', 'год')}<div class="lbl">😴 Сон</div></div>`);
+  const pc = allCalls().filter(c => (data.goals.parents || []).some(p => p.toLowerCase() === c.who.toLowerCase())).at(-1);
+  const pa = pc ? daysBetween(pc.date, todayISO) : null, pe = data.goals.parentsEveryDays || 2;
+  tiles.push(`<div class="tile">${ring(pa == null ? 0 : Math.max(0, 1 - pa / (pe + 1)), pa == null || pa > pe ? 'var(--bad)' : 'var(--good)', pa ?? '—', pa == null ? 'немає записів' : pa === 0 ? 'сьогодні' : 'днів тому')}<div class="lbl">📞 Батьки</div></div>`);
+  $('#todayTiles').innerHTML = tiles.join('');
+}
+
+function renderInsta(){
+  const lim = data.goals.instagramMaxPerDay || 0;
+  const dates = []; for(let i = 13; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate() - i); dates.push(iso(d)); }
+  const vals = dates.map(instaFor), today = vals.at(-1);
+  $('#instaLimit').textContent = lim ? `Ліміт: ${lim} хв на день` : 'Ліміт не задано — встанови в налаштуваннях';
+  $('#instaToday').innerHTML = today != null ? `<span class="${lim && today > lim ? 'over' : ''}">${today}</span><small>хв</small>` : '—';
+  $('#instaBar').style.width = lim && today != null ? Math.min(100, today/lim*100) + '%' : '0';
+  $('#instaBar').style.background = lim && today > lim ? 'var(--bad)' : 'var(--s5)';
+  const known = vals.filter(v => v != null), avg = known.length ? Math.round(known.reduce((s,v)=>s+v,0) / known.length) : null;
+  let streak = 0; for(let i = vals.length - 1; i >= 0; i--){ if(vals[i] == null && i === vals.length - 1) continue; if(vals[i] != null && (!lim || vals[i] <= lim)) streak++; else break; }
+  const week = vals.slice(-7).reduce((s,v)=>s+(v||0),0);
+  $('#instaStats').innerHTML = `<div><b>${avg ?? '—'}${avg != null ? ' хв' : ''}</b>середнє на день</div>
+    <div><b>${fmtH(week/60)}</b>за 7 днів</div>
+    <div><b>${streak}</b>${plural(streak,'день','дні','днів')} у межах ліміту</div>`;
+  barChart($('#instaChart'), { labels: dates.map(d => ({short: parse(d).getDate() + '', long: parse(d).toLocaleDateString('uk-UA',{weekday:'short', day:'numeric', month:'short'})})),
+    series: [{name:'Instagram', color:'var(--s5)', values: vals}], goal: lim, fmt: v => v + ' хв' });
+}
+$('#instaForm').addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target), date = f.get('date');
+  mutate(() => { let d = data.days.find(x => x.date === date); if(!d){ d = {date}; data.days.push(d); } d.insta = +f.get('minutes'); });
+  e.target.minutes.value = ''; });
+
+function renderHabits(){
+  const el = $('#habits');
+  if(!data.habits.length){ el.innerHTML = '<div class="card empty">Додай звичку в налаштуваннях</div>'; return; }
+  el.innerHTML = data.habits.map(h => {
+    const d = Math.max(0, daysBetween(h.since, todayISO));
+    const best = Math.max(d, ...h.resets.map(r => daysBetween(r.from, r.to)));
+    const saved = h.perDayCost ? Math.round(d * h.perDayCost) : null;
+    const ms = [7,14,30,60,90,180,365,730].find(m => m > d);
+    const reached = [365,180,90,60,30,14,7,3,1].find(m => d >= m);
+    return `<div class="card">
+      <h3><span>${h.icon || '✓'}</span>${h.name}<span class="sp"></span>
+        <button class="ghost" data-act="edit" data-id="${h.id}" title="Змінити дату старту">✎</button></h3>
+      <div class="sub">з ${fmtDate(h.since)}</div>
+      <div class="habit-top">
+        ${ring(d / (ms || d || 1), 'var(--good)', d, plural(d,'день','дні','днів'), 104)}
+        <div class="sub">${ms ? `Наступна ціль<br><b style="color:var(--text);font-size:18px">${ms} днів</b><br>ще ${ms-d}` : 'Усі цілі взято 🏆'}</div>
+      </div>
+      <div class="stats">
+        ${saved != null ? `<div><b>${saved.toLocaleString('uk-UA')} ₴</b>заощаджено</div>` : ''}
+        <div><b>${best}</b>рекорд</div>
+        <div><b>${h.resets.length}</b>${plural(h.resets.length,'зрив','зриви','зривів')}</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        ${reached ? `<span class="milestone" style="margin:0">✓ ${reached}+ ${plural(reached,'день','дні','днів')}</span>` : ''}
+        <span class="sp" style="flex:1"></span>
+        <button class="danger" data-act="reset" data-id="${h.id}">Зрив</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+$('#habits').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const h = data.habits.find(x => x.id === b.dataset.id);
+  if(b.dataset.act === 'reset'){
+    if(!confirm(`Зафіксувати зрив для «${h.name}»? Лічильник почнеться з сьогодні.`)) return;
+    mutate(() => { h.resets.push({from:h.since, to:todayISO}); h.since = todayISO; });
+  }
+  if(b.dataset.act === 'edit'){
+    const v = prompt('Дата старту (РРРР-ММ-ДД). Порожньо + OK = видалити звичку', h.since);
+    if(v === null) return;
+    if(v === ''){ if(confirm('Видалити звичку «'+h.name+'»?')) mutate(() => data.habits = data.habits.filter(x => x !== h)); return; }
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v)) mutate(() => h.since = v);
+  }
+});
+
+function weekStart(s){ const d = parse(s); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return iso(d); }
+
+function renderSport(){
+  const goal = data.goals.workoutMinPerWeek || 0, ws = weekStart(todayISO);
+  const byWeek = {}; data.workouts.forEach(w => { const k = weekStart(w.date); byWeek[k] = (byWeek[k] || 0) + w.minutes; });
+  const cur = byWeek[ws] || 0, curCount = data.workouts.filter(w => weekStart(w.date) === ws).length;
+  $('#sportGoal').textContent = goal ? `Ціль: ${goal} хв на тиждень` : '';
+  $('#sportWeek').innerHTML = `${cur}<small>хв</small>`;
+  $('#sportBar').style.width = goal ? Math.min(100, cur / goal * 100) + '%' : '0';
+  const weeks = []; for(let i = 7; i >= 0; i--){ const d = parse(ws); d.setDate(d.getDate() - 7*i); weeks.push(iso(d)); }
+  const vals = weeks.map(w => byWeek[w] || 0), hit = vals.filter(v => goal && v >= goal).length;
+  let streak = 0; { const days = new Set(data.workouts.map(w => w.date)); const d = new Date(); if(!days.has(iso(d))) d.setDate(d.getDate()-1); while(days.has(iso(d))){ streak++; d.setDate(d.getDate()-1); } }
+  const last = data.workouts.at(-1);
+  $('#sportStats').innerHTML = `<div><b>${curCount}</b>${plural(curCount,'тренування','тренування','тренувань')}</div>
+    <div><b>${hit}/8</b>тижнів з ціллю</div>
+    <div><b>${last ? daysBetween(last.date, todayISO) : '—'}</b>днів від останнього</div>`;
+  barChart($('#sportChart'), { labels: weeks.map(w => ({short: fmtDate(w), long: 'Тиждень з ' + fmtDate(w)})),
+    series: [{name:'Хвилин', color:'var(--s1)', values: vals}], goal, fmt: v => v + ' хв' });
+  const types = [...new Set(data.workouts.map(w => w.type))];
+  $('#types').innerHTML = types.map(t => `<option value="${t}">`).join('');
+  const list = data.workouts.slice(-8).reverse();
+  $('#workoutList').innerHTML = list.length ? list.map(w => `<li><span class="m">${fmtDate(w.date)}</span><span>${w.type}</span><span class="sp"></span><span class="m">${w.minutes} хв</span>
+    <button class="ghost" data-del="${data.workouts.indexOf(w)}" title="Видалити">✕</button></li>`).join('') : '<li class="empty">Ще немає тренувань</li>';
+}
+$('#workoutList').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if(b && confirm('Видалити тренування?')) mutate(() => data.workouts.splice(+b.dataset.del, 1)); });
+$('#workoutForm').addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target);
+  mutate(() => data.workouts.push({date:f.get('date'), type:f.get('type').trim(), minutes:+f.get('minutes')}));
+  e.target.minutes.value = ''; });
+
+function claudeFor(date){ const d = data.days.find(x => x.date === date); return d && d.claude != null ? d.claude : (claudeAuto[date] ?? null); }
+function renderWork(){
+  const dates = []; for(let i = 13; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate() - i); dates.push(iso(d)); }
+  const work = dates.map(d => data.days.find(x => x.date === d)?.work ?? null);
+  const cl = dates.map(claudeFor);
+  const avg = a => { const v = a.filter(x => x != null && x > 0); return v.length ? v.reduce((s,x)=>s+x,0) / v.length : null; };
+  $('#workToday').textContent = fmtH(work.at(-1));
+  $('#workAvg').textContent = 'Середнє: ' + fmtH(avg(work)) + (data.goals.workHoursPerDay ? ` · ціль ${data.goals.workHoursPerDay} год` : '');
+  $('#claudeToday').textContent = fmtH(cl.at(-1));
+  $('#claudeAvg').textContent = 'Середнє: ' + fmtH(avg(cl));
+  const sw = work.reduce((s,x)=>s+(x||0),0), sc = cl.reduce((s,x)=>s+(x||0),0);
+  $('#claudeShare').textContent = sw ? Math.round(sc / sw * 100) + '%' : '—';
+  barChart($('#workChart'), { labels: dates.map(d => ({short: parse(d).getDate() + '', long: parse(d).toLocaleDateString('uk-UA',{weekday:'short', day:'numeric', month:'short'})})),
+    series: [{name:'Робота', color:'var(--s1)', values: work}, {name:'Claude', color:'var(--s2)', values: cl}],
+    goal: data.goals.workHoursPerDay, fmt: fmtH });
+  $('#claudeNote').textContent = claudeUpdated ? `Час у Claude підтягується автоматично скриптом (оновлено ${new Date(claudeUpdated).toLocaleString('uk-UA')}). Ручне значення має пріоритет.` : 'Час у Claude можна вносити вручну або запустити скрипт scripts/claude_time.py.';
+}
+$('#dayForm').addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target), date = f.get('date');
+  mutate(() => { let d = data.days.find(x => x.date === date); if(!d){ d = {date}; data.days.push(d); }
+    d.work = +f.get('work'); const c = f.get('claude'); if(c !== '') d.claude = +c; else delete d.claude; });
+});
+$('#dayForm').date.addEventListener('change', e => { const d = data.days.find(x => x.date === e.target.value); e.target.form.work.value = d?.work ?? ''; e.target.form.claude.value = d?.claude ?? ''; });
+
+// ---------- settings ----------
+const dlg = $('#settings');
+$('#settingsBtn').onclick = () => { $('#sOwner').value = cfg.owner || ''; $('#sRepo').value = cfg.repo || ''; $('#sToken').value = cfg.token || '';
+  $('#sGoalSport').value = data.goals.workoutMinPerWeek ?? ''; $('#sGoalWork').value = data.goals.workHoursPerDay ?? ''; $('#sGoalInsta').value = data.goals.instagramMaxPerDay ?? '';
+  $('#sGoalKcal').value = data.goals.kcalPerDay ?? ''; $('#sGoalProtein').value = data.goals.proteinPerDay ?? ''; $('#sGoalSleep').value = data.goals.sleepHours ?? '';
+  $('#sParents').value = (data.goals.parents || []).join(', '); $('#sParentsDays').value = data.goals.parentsEveryDays ?? ''; dlg.showModal(); };
+$('#sClose').onclick = () => dlg.close();
+$('#sSave').onclick = () => {
+  const before = JSON.stringify(cfg);
+  cfg = { owner: $('#sOwner').value.trim(), repo: $('#sRepo').value.trim(), token: $('#sToken').value.trim() };
+  LS.set('dash.cfg', cfg); dlg.close();
+  const g = { workoutMinPerWeek: +$('#sGoalSport').value || 0, workHoursPerDay: +$('#sGoalWork').value || 0, instagramMaxPerDay: +$('#sGoalInsta').value || 0,
+    kcalPerDay: +$('#sGoalKcal').value || 0, proteinPerDay: +$('#sGoalProtein').value || 0, sleepHours: +$('#sGoalSleep').value || 0,
+    parents: $('#sParents').value.split(',').map(s => s.trim()).filter(Boolean), parentsEveryDays: +$('#sParentsDays').value || 0 };
+  if(JSON.stringify(cfg) !== before) load().then(() => { if(JSON.stringify(g) !== JSON.stringify(data.goals)) mutate(() => data.goals = g); });
+  else if(JSON.stringify(g) !== JSON.stringify(data.goals)) mutate(() => data.goals = g);
+};
+$('#nhAdd').onclick = () => { const name = $('#nhName').value.trim(); if(!name) return;
+  mutate(() => data.habits.push({ id: 'h' + Date.now().toString(36), name, icon: $('#nhIcon').value.trim() || '✓', since: todayISO, perDayCost: +$('#nhCost').value || 0, resets: [] }));
+  $('#nhName').value = $('#nhIcon').value = $('#nhCost').value = ''; };
+
+// ---------- theme ----------
+const applyTheme = t => { if(t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(LS.get('dash.theme', null));
+$('#themeBtn').onclick = () => { const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const t = dark ? 'light' : 'dark'; applyTheme(t); LS.set('dash.theme', t); };
+
+document.querySelectorAll('input[type=date]').forEach(i => i.value = todayISO);
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => data && render(), 150); });
+load();
+</script>
+</body>
+</html>
