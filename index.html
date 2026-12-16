@@ -326,6 +326,7 @@ header h1{font-size:28px;letter-spacing:-.02em}
   <label>Ціль: білка на день, г<input id="sGoalProtein" type="number" min="0"></label>
   <label>Ціль: годин сну<input id="sGoalSleep" type="number" min="0" step="0.5"></label>
   <label>Ціль: кроків на день<input id="sGoalSteps" type="number" min="0" step="500"></label>
+  <button type="button" id="sChangePw" style="margin-top:12px">🔑 Змінити пароль</button>
   <h3 style="margin-top:18px">Нова звичка</h3>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <input id="nhIcon" placeholder="🍬" style="width:56px">
@@ -403,7 +404,7 @@ async function decryptData(raw, pw){
   const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv: b64ToBytes(raw.iv) }, await deriveKey(pw, s), b64ToBytes(raw.data));
   salt = s; return JSON.parse(TD.decode(pt));
 }
-function askPassword(create, error){
+function askPassword(create, error, cancellable){
   return new Promise(resolve => {
     const d = $('#lock');
     $('#lockTitle').textContent = create ? 'Придумай пароль' : 'Введи пароль';
@@ -413,7 +414,7 @@ function askPassword(create, error){
     $('#lockPw2Wrap').style.display = create ? '' : 'none';
     $('#lockErr').textContent = error || '';
     $('#lockPw').value = ''; $('#lockPw2').value = '';
-    d.oncancel = e => e.preventDefault();
+    d.oncancel = e => { if(!cancellable) e.preventDefault(); };
     d.showModal();
     $('#lockForm').onsubmit = e => {
       e.preventDefault();
@@ -809,6 +810,13 @@ $('#sSave').onclick = () => {
     kcalPerDay: +$('#sGoalKcal').value || 0, proteinPerDay: +$('#sGoalProtein').value || 0, sleepHours: +$('#sGoalSleep').value || 0, stepsPerDay: +$('#sGoalSteps').value || 0 };
   if(JSON.stringify(cfg) !== before) load().then(() => { if(JSON.stringify(g) !== JSON.stringify(data.goals)) mutate(() => data.goals = g); });
   else if(JSON.stringify(g) !== JSON.stringify(data.goals)) mutate(() => data.goals = g);
+};
+$('#sChangePw').onclick = async () => {
+  if(!(cfg.owner && cfg.repo && cfg.token)){ alert('Спершу додай токен GitHub'); return; }
+  dlg.close();
+  const pw = await askPassword(true, '', true);
+  password = pw; salt = null; save();
+  alert('Пароль змінено. Не забудь вписати новий пароль у n8n (вузол Process, рядок 2).');
 };
 $('#nhAdd').onclick = () => { const name = $('#nhName').value.trim(); if(!name) return;
   mutate(() => data.habits.push({ id: 'h' + Date.now().toString(36), name, icon: $('#nhIcon').value.trim() || '✓', since: todayISO, perDayCost: +$('#nhCost').value || 0, resets: [] }));
