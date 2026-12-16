@@ -206,6 +206,23 @@ header h1{font-size:28px;letter-spacing:-.02em}
     </div>
   </div>
 
+  <h2>Кроки</h2>
+  <div class="grid g-2">
+    <div class="card">
+      <h3>Кроки</h3>
+      <div class="sub" id="stepsGoal"></div>
+      <div class="hero" id="stepsToday"></div>
+      <div class="bar"><i id="stepsBar" style="background:var(--s1)"></i></div>
+      <div class="stats" id="stepsStats"></div>
+      <div class="sub" style="margin-top:10px">Приходять автоматично з iPhone «Здоров'я»</div>
+    </div>
+    <div class="card">
+      <h3>Кроків на день</h3>
+      <div class="sub">Останні 14 днів</div>
+      <div class="chart" id="stepsChart"></div>
+    </div>
+  </div>
+
   <h2>Робота і Claude</h2>
   <div class="kpis">
     <div class="card kpi"><h3>Робота сьогодні</h3><div class="hero" id="workToday"></div><div class="sub" id="workAvg"></div></div>
@@ -308,6 +325,7 @@ header h1{font-size:28px;letter-spacing:-.02em}
   <label>Ціль: ккал на день<input id="sGoalKcal" type="number" min="0"></label>
   <label>Ціль: білка на день, г<input id="sGoalProtein" type="number" min="0"></label>
   <label>Ціль: годин сну<input id="sGoalSleep" type="number" min="0" step="0.5"></label>
+  <label>Ціль: кроків на день<input id="sGoalSteps" type="number" min="0" step="500"></label>
   <h3 style="margin-top:18px">Нова звичка</h3>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <input id="nhIcon" placeholder="🍬" style="width:56px">
@@ -435,10 +453,10 @@ async function load(){
     if(c){ ({data, claudeAuto, claudeUpdated} = c); }
     setStatus('err', 'Офлайн: показую кеш (' + e.message + ')');
   }
-  if(!data) data = { goals:{workoutMinPerWeek:150, workHoursPerDay:8, instagramMaxPerDay:45, kcalPerDay:2400, proteinPerDay:130, sleepHours:8},
+  if(!data) data = { goals:{workoutMinPerWeek:150, workHoursPerDay:8, instagramMaxPerDay:45, kcalPerDay:2400, proteinPerDay:130, sleepHours:8, stepsPerDay:8000},
     habits:[{id:'smoke', name:'Без куріння', icon:'🚭', since:todayISO, perDayCost:0, resets:[]}, {id:'alcohol', name:'Без алкоголю', icon:'🍃', since:todayISO, perDayCost:0, resets:[]}],
     workouts:[], days:[], finance:[] };
-  data.goals = { kcalPerDay:2400, proteinPerDay:130, sleepHours:8, ...data.goals };
+  data.goals = { kcalPerDay:2400, proteinPerDay:130, sleepHours:8, stepsPerDay:8000, ...data.goals };
   const pending = LS.get('dash.pending', null);
   if(pending){ data = pending; save(); }
   else if(needsEncrypt && cfg.token) save();
@@ -511,14 +529,14 @@ function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(x || 1))), n 
 // ---------- render ----------
 function render(){
   $('#today').textContent = new Date().toLocaleDateString('uk-UA',{weekday:'long', day:'numeric', month:'long'});
-  renderToday(); renderHabits(); renderSport(); renderFood(); renderSleep(); renderWork(); renderFinance(); renderInsta();
+  renderToday(); renderHabits(); renderSport(); renderFood(); renderSleep(); renderSteps(); renderWork(); renderFinance(); renderInsta();
 }
 
 // ---------- feeds: files n8n will write later (feeds/food.json, feeds/sleep.json) ----------
 let feeds = {};
 async function loadFeeds(){
   feeds = {};
-  for(const n of ['food', 'sleep']){
+  for(const n of ['food', 'sleep', 'health']){
     const f = await loadFile(`feeds/${n}.json`).catch(() => null);
     if(!f) continue;
     let v = f;
@@ -557,7 +575,7 @@ $('#foodForm').addEventListener('submit', e => { e.preventDefault(); const f = n
 $('#foodList').addEventListener('click', e => { const b = e.target.closest('[data-food]'); if(b) mutate(() => data.food.splice(+b.dataset.food, 1)); });
 
 // ---------- sleep ----------
-function sleepFor(date){ const d = data.days.find(x => x.date === date); if(d?.sleep != null) return d.sleep; return (feeds.sleep || []).find(x => x.date === date)?.hours ?? null; }
+function sleepFor(date){ const d = data.days.find(x => x.date === date); if(d?.sleep != null) return d.sleep; return (feeds.health || []).find(x => x.date === date && x.sleep != null)?.sleep ?? (feeds.sleep || []).find(x => x.date === date)?.hours ?? null; }
 function renderSleep(){
   const goal = data.goals.sleepHours || 0, ds = last14(), vals = ds.map(sleepFor), lastNight = vals.at(-1);
   $('#sleepGoal').textContent = goal ? `Ціль: ${goal} год` : '';
@@ -572,6 +590,19 @@ $('#sleepForm').addEventListener('submit', e => { e.preventDefault(); const f = 
   mutate(() => { let d = data.days.find(x => x.date === date); if(!d){ d = {date}; data.days.push(d); } d.sleep = +f.get('hours'); });
   e.target.hours.value = ''; });
 
+// ---------- steps (auto from iPhone Health via n8n → feeds/health.json) ----------
+function stepsFor(date){ return (feeds.health || []).find(x => x.date === date && x.steps != null)?.steps ?? null; }
+function lastSteps(){ const y = iso(new Date(Date.now() - DAY)); const t = stepsFor(todayISO); return t != null ? { date: todayISO, v: t } : { date: y, v: stepsFor(y) }; }
+function renderSteps(){
+  const goal = data.goals.stepsPerDay || 0, ds = last14(), vals = ds.map(stepsFor), ls = lastSteps();
+  $('#stepsGoal').textContent = (goal ? `Ціль: ${goal.toLocaleString('uk-UA')} · ` : '') + (ls.date === todayISO ? 'сьогодні' : 'вчора');
+  $('#stepsToday').innerHTML = ls.v != null ? `<span>${Math.round(ls.v).toLocaleString('uk-UA')}</span><small>кроків</small>` : '—';
+  $('#stepsBar').style.width = goal && ls.v != null ? Math.min(100, ls.v / goal * 100) + '%' : '0';
+  const known = vals.filter(v => v != null), avg = known.length ? Math.round(known.reduce((s,v)=>s+v,0) / known.length) : null;
+  const km = known.slice(-7).reduce((s,v)=>s+v,0) * 0.00075;
+  $('#stepsStats').innerHTML = `<div><b>${avg != null ? avg.toLocaleString('uk-UA') : '—'}</b>середнє</div><div><b>${known.filter(v => goal && v >= goal).length}/${known.length}</b>днів з ціллю</div><div><b>≈${Math.round(km)} км</b>за 7 днів</div>`;
+  barChart($('#stepsChart'), { labels: dayLabels(ds), series: [{name:'Кроки', color:'var(--s1)', values: vals}], goal, fmt: v => Math.round(v).toLocaleString('uk-UA') });
+}
 
 const money = n => Math.round(n).toLocaleString('uk-UA') + ' ₴';
 const DEFAULT_CATS = { out: ['Їжа','Кафе','Транспорт','Житло','Комуналка','Підписки','Здоров\'я','Одяг','Розваги','Подарунки','Інше'], in: ['Клієнти (ФОП)','Оренда','Інше'] };
@@ -641,6 +672,8 @@ function renderToday(){
   tiles.push(`<div class="tile">${ring(kg ? kc/kg : 0, kg && kc > kg * 1.1 ? 'var(--bad)' : 'var(--s4)', Math.round(kc), kg ? `з ${kg} ккал` : 'ккал')}<div class="lbl">🍽 Їжа</div></div>`);
   const sl = sleepFor(todayISO), sg = data.goals.sleepHours || 8;
   tiles.push(`<div class="tile">${ring(sl != null ? sl/sg : 0, 'var(--s7)', sl != null ? +sl.toFixed(1) : '—', 'год')}<div class="lbl">😴 Сон</div></div>`);
+  { const st = lastSteps(), gs = data.goals.stepsPerDay || 0;
+    tiles.push(`<div class="tile">${ring(gs && st.v != null ? st.v/gs : 0, 'var(--s1)', st.v != null ? (st.v >= 1000 ? (st.v/1000).toFixed(1) + 'k' : st.v) : '—', st.date === todayISO ? 'сьогодні' : 'вчора')}<div class="lbl">👟 Кроки</div></div>`); }
   $('#todayTiles').innerHTML = tiles.join('');
 }
 
@@ -766,14 +799,14 @@ $('#dayForm').date.addEventListener('change', e => { const d = data.days.find(x 
 const dlg = $('#settings');
 $('#settingsBtn').onclick = () => { $('#sOwner').value = cfg.owner || ''; $('#sRepo').value = cfg.repo || ''; $('#sToken').value = cfg.token || '';
   $('#sGoalSport').value = data.goals.workoutMinPerWeek ?? ''; $('#sGoalWork').value = data.goals.workHoursPerDay ?? ''; $('#sGoalInsta').value = data.goals.instagramMaxPerDay ?? '';
-  $('#sGoalKcal').value = data.goals.kcalPerDay ?? ''; $('#sGoalProtein').value = data.goals.proteinPerDay ?? ''; $('#sGoalSleep').value = data.goals.sleepHours ?? ''; dlg.showModal(); };
+  $('#sGoalKcal').value = data.goals.kcalPerDay ?? ''; $('#sGoalProtein').value = data.goals.proteinPerDay ?? ''; $('#sGoalSleep').value = data.goals.sleepHours ?? ''; $('#sGoalSteps').value = data.goals.stepsPerDay ?? ''; dlg.showModal(); };
 $('#sClose').onclick = () => dlg.close();
 $('#sSave').onclick = () => {
   const before = JSON.stringify(cfg);
   cfg = { owner: $('#sOwner').value.trim(), repo: $('#sRepo').value.trim(), token: $('#sToken').value.trim() };
   LS.set('dash.cfg', cfg); dlg.close();
   const g = { workoutMinPerWeek: +$('#sGoalSport').value || 0, workHoursPerDay: +$('#sGoalWork').value || 0, instagramMaxPerDay: +$('#sGoalInsta').value || 0,
-    kcalPerDay: +$('#sGoalKcal').value || 0, proteinPerDay: +$('#sGoalProtein').value || 0, sleepHours: +$('#sGoalSleep').value || 0 };
+    kcalPerDay: +$('#sGoalKcal').value || 0, proteinPerDay: +$('#sGoalProtein').value || 0, sleepHours: +$('#sGoalSleep').value || 0, stepsPerDay: +$('#sGoalSteps').value || 0 };
   if(JSON.stringify(cfg) !== before) load().then(() => { if(JSON.stringify(g) !== JSON.stringify(data.goals)) mutate(() => data.goals = g); });
   else if(JSON.stringify(g) !== JSON.stringify(data.goals)) mutate(() => data.goals = g);
 };
