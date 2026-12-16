@@ -379,6 +379,14 @@ async function loadFile(path){
     if(r.status === 404) return null;
     throw new Error('GitHub ' + r.status);
   }
+  if(cfg.owner && cfg.repo){
+    // fresh copy straight from GitHub (Pages can lag up to ~10 min after a save)
+    try{
+      const r = await api(path, {cache:'no-store'});
+      if(r.ok){ const j = await r.json(); return JSON.parse(b64dec(j.content)); }
+      if(r.status === 404) return null;
+    }catch{}
+  }
   const r = await fetch(path + '?t=' + Date.now(), {cache:'no-store'});
   return r.ok ? r.json() : null;
 }
