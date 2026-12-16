@@ -226,29 +226,6 @@ header h1{font-size:28px;letter-spacing:-.02em}
     <p class="note" id="claudeNote"></p>
   </div>
 
-  <h2>Дзвінки, батьки і Нікіта</h2>
-  <div class="grid g-habits" id="parentsCards"></div>
-  <div class="grid g-2" style="margin-top:14px">
-    <div class="card">
-      <h3>Дзвінки</h3>
-      <div class="stats" id="callStats" style="margin-top:4px"></div>
-      <form class="row" id="callForm">
-        <label>Дата<input type="date" name="date" required></label>
-        <label>З ким<input name="who" list="whoList" placeholder="Мама" required style="width:130px"></label>
-        <label>Як<select name="type"><option>Дзвінок</option><option>Відеодзвінок</option><option>Повідомлення</option><option>Зустріч</option></select></label>
-        <label>Хвилин<input type="number" name="minutes" min="0"></label>
-        <button class="primary">Додати</button>
-        <datalist id="whoList"></datalist>
-      </form>
-      <ul class="list" id="callList"></ul>
-    </div>
-    <div class="card">
-      <h3>Хвилин розмов на день</h3>
-      <div class="sub">Останні 14 днів</div>
-      <div class="chart" id="callChart"></div>
-    </div>
-  </div>
-
   <h2>Фінанси</h2>
   <div class="kpis">
     <div class="card kpi"><h3>Дохід за місяць</h3><div class="hero" id="finIn"></div><div class="sub" id="finInSub"></div></div>
@@ -331,8 +308,6 @@ header h1{font-size:28px;letter-spacing:-.02em}
   <label>Ціль: ккал на день<input id="sGoalKcal" type="number" min="0"></label>
   <label>Ціль: білка на день, г<input id="sGoalProtein" type="number" min="0"></label>
   <label>Ціль: годин сну<input id="sGoalSleep" type="number" min="0" step="0.5"></label>
-  <label>Батьки (через кому, як підписані в дзвінках)<input id="sParents" placeholder="Мама, Тато"></label>
-  <label>Нагадати, якщо не говорив із батьками довше ніж, днів<input id="sParentsDays" type="number" min="1"></label>
   <h3 style="margin-top:18px">Нова звичка</h3>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <input id="nhIcon" placeholder="🍬" style="width:56px">
@@ -460,10 +435,10 @@ async function load(){
     if(c){ ({data, claudeAuto, claudeUpdated} = c); }
     setStatus('err', 'Офлайн: показую кеш (' + e.message + ')');
   }
-  if(!data) data = { goals:{workoutMinPerWeek:150, workHoursPerDay:8, instagramMaxPerDay:45, kcalPerDay:2400, proteinPerDay:130, sleepHours:8, parents:['Мама','Тато'], parentsEveryDays:2, weekly:['Нікіта']},
+  if(!data) data = { goals:{workoutMinPerWeek:150, workHoursPerDay:8, instagramMaxPerDay:45, kcalPerDay:2400, proteinPerDay:130, sleepHours:8},
     habits:[{id:'smoke', name:'Без куріння', icon:'🚭', since:todayISO, perDayCost:0, resets:[]}, {id:'alcohol', name:'Без алкоголю', icon:'🍃', since:todayISO, perDayCost:0, resets:[]}],
     workouts:[], days:[], finance:[] };
-  data.goals = { kcalPerDay:2400, proteinPerDay:130, sleepHours:8, parents:['Мама','Тато'], parentsEveryDays:2, weekly:['Нікіта'], ...data.goals };
+  data.goals = { kcalPerDay:2400, proteinPerDay:130, sleepHours:8, ...data.goals };
   const pending = LS.get('dash.pending', null);
   if(pending){ data = pending; save(); }
   else if(needsEncrypt && cfg.token) save();
@@ -536,14 +511,14 @@ function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(x || 1))), n 
 // ---------- render ----------
 function render(){
   $('#today').textContent = new Date().toLocaleDateString('uk-UA',{weekday:'long', day:'numeric', month:'long'});
-  renderToday(); renderHabits(); renderSport(); renderFood(); renderSleep(); renderWork(); renderCalls(); renderFinance(); renderInsta();
+  renderToday(); renderHabits(); renderSport(); renderFood(); renderSleep(); renderWork(); renderFinance(); renderInsta();
 }
 
-// ---------- feeds: files n8n will write later (feeds/food.json, feeds/calls.json, feeds/sleep.json) ----------
+// ---------- feeds: files n8n will write later (feeds/food.json, feeds/sleep.json) ----------
 let feeds = {};
 async function loadFeeds(){
   feeds = {};
-  for(const n of ['food', 'calls', 'sleep']){
+  for(const n of ['food', 'sleep']){
     const f = await loadFile(`feeds/${n}.json`).catch(() => null);
     if(!f) continue;
     let v = f;
@@ -597,43 +572,6 @@ $('#sleepForm').addEventListener('submit', e => { e.preventDefault(); const f = 
   mutate(() => { let d = data.days.find(x => x.date === date); if(!d){ d = {date}; data.days.push(d); } d.sleep = +f.get('hours'); });
   e.target.hours.value = ''; });
 
-// ---------- calls & parents ----------
-const allCalls = () => [...(data.calls || []), ...(feeds.calls || [])].sort((a,b) => a.date.localeCompare(b.date));
-function renderCalls(){
-  const calls = allCalls(), parents = data.goals.parents || [], every = data.goals.parentsEveryDays || 0;
-  $('#parentsCards').innerHTML = parents.map(p => {
-    const mine = calls.filter(c => c.who.toLowerCase() === p.toLowerCase()), last = mine.at(-1);
-    const ago = last ? daysBetween(last.date, todayISO) : null, late = every && (ago == null || ago > every);
-    const month = mine.filter(c => c.date.startsWith(todayISO.slice(0,7)));
-    const mins = month.reduce((s,c) => s + (+c.minutes || 0), 0);
-    return `<div class="card"><h3>${p === parents[0] ? '👩' : '👨'} ${esc(p)}<span class="sp"></span>${late ? '<span class="pill bad">час подзвонити</span>' : last ? '<span class="pill good">на зв\'язку</span>' : ''}</h3>
-      <div class="hero">${ago == null ? '—' : ago === 0 ? 'сьогодні' : ago}<small>${ago > 0 ? plural(ago,'день тому','дні тому','днів тому') : ''}</small></div>
-      <div class="sub">${last ? `Останній контакт: ${last.type || 'Дзвінок'}, ${fmtDate(last.date)}` : 'Ще немає записів'}</div>
-      <div class="stats"><div><b>${month.length}</b>контактів цього місяця</div><div><b>${mins}</b>хв розмов</div></div></div>`;
-  }).join('') + (data.goals.weekly || []).map(p => {
-    const mine = calls.filter(c => c.who.toLowerCase() === p.toLowerCase()), last = mine.at(-1);
-    const ws = weekStart(todayISO), pws = (() => { const d = parse(ws); d.setDate(d.getDate() - 7); return iso(d); })();
-    const wk = mine.filter(c => weekStart(c.date) === ws), pw = mine.filter(c => weekStart(c.date) === pws);
-    const mins = a => a.reduce((s,c) => s + (+c.minutes || 0), 0), ago = last ? daysBetween(last.date, todayISO) : null;
-    const diff = mins(wk) - mins(pw);
-    return `<div class="card"><h3>🤝 ${esc(p)}<span class="sp"></span><span class="pill">цей тиждень</span></h3>
-      <div class="hero">${mins(wk)}<small>хв</small></div>
-      <div class="sub">${pw.length || wk.length ? `минулого тижня ${mins(pw)} хв (${diff >= 0 ? '+' : '−'}${Math.abs(diff)})` : 'Ще немає записів'}</div>
-      <div class="stats"><div><b>${wk.length}</b>${plural(wk.length,'контакт','контакти','контактів')} за тиждень</div><div><b>${ago == null ? '—' : ago === 0 ? 'сьогодні' : ago}</b>${ago > 0 ? plural(ago,'день тому','дні тому','днів тому') : 'останній контакт'}</div></div></div>`;
-  }).join('') || '<div class="card empty">Вкажи батьків у налаштуваннях</div>';
-  const ws = weekStart(todayISO), week = calls.filter(c => weekStart(c.date) === ws);
-  $('#callStats').innerHTML = `<div><b>${calls.filter(c => c.date === todayISO).length}</b>сьогодні</div><div><b>${week.length}</b>за тиждень</div><div><b>${week.reduce((s,c) => s + (+c.minutes || 0), 0)}</b>хв за тиждень</div>`;
-  $('#whoList').innerHTML = [...new Set([...parents, ...(data.goals.weekly || []), ...calls.map(c => c.who)])].map(w => `<option value="${esc(w)}">`).join('');
-  const list = calls.slice(-8).reverse();
-  $('#callList').innerHTML = list.length ? list.map(c => `<li><span class="m">${fmtDate(c.date)}</span><span>${esc(c.who)}</span><span class="m">${c.type || 'Дзвінок'}</span><span class="sp"></span><span class="m">${c.minutes ? c.minutes + ' хв' : ''}</span>
-    ${c.auto ? '<span class="pill">авто</span>' : `<button class="ghost" data-call="${data.calls.indexOf(c)}" title="Видалити">✕</button>`}</li>`).join('') : '<li class="empty">Ще немає дзвінків</li>';
-  const ds = last14();
-  barChart($('#callChart'), { labels: dayLabels(ds), series: [{name:'Хвилин', color:'var(--s1)', values: ds.map(d => calls.filter(c => c.date === d).reduce((s,c) => s + (+c.minutes || 0), 0) || null)}], fmt: v => v + ' хв' });
-}
-$('#callForm').addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target);
-  mutate(() => { data.calls = data.calls || []; data.calls.push({ date: f.get('date'), who: f.get('who').trim(), type: f.get('type'), ...(f.get('minutes') !== '' ? {minutes: +f.get('minutes')} : {}) }); data.calls.sort((a,b) => a.date.localeCompare(b.date)); });
-  e.target.minutes.value = ''; });
-$('#callList').addEventListener('click', e => { const b = e.target.closest('[data-call]'); if(b && confirm('Видалити запис?')) mutate(() => data.calls.splice(+b.dataset.call, 1)); });
 
 const money = n => Math.round(n).toLocaleString('uk-UA') + ' ₴';
 const DEFAULT_CATS = { out: ['Їжа','Кафе','Транспорт','Житло','Комуналка','Підписки','Здоров\'я','Одяг','Розваги','Подарунки','Інше'], in: ['Клієнти (ФОП)','Оренда','Інше'] };
@@ -703,9 +641,6 @@ function renderToday(){
   tiles.push(`<div class="tile">${ring(kg ? kc/kg : 0, kg && kc > kg * 1.1 ? 'var(--bad)' : 'var(--s4)', Math.round(kc), kg ? `з ${kg} ккал` : 'ккал')}<div class="lbl">🍽 Їжа</div></div>`);
   const sl = sleepFor(todayISO), sg = data.goals.sleepHours || 8;
   tiles.push(`<div class="tile">${ring(sl != null ? sl/sg : 0, 'var(--s7)', sl != null ? +sl.toFixed(1) : '—', 'год')}<div class="lbl">😴 Сон</div></div>`);
-  const pc = allCalls().filter(c => (data.goals.parents || []).some(p => p.toLowerCase() === c.who.toLowerCase())).at(-1);
-  const pa = pc ? daysBetween(pc.date, todayISO) : null, pe = data.goals.parentsEveryDays || 2;
-  tiles.push(`<div class="tile">${ring(pa == null ? 0 : Math.max(0, 1 - pa / (pe + 1)), pa == null || pa > pe ? 'var(--bad)' : 'var(--good)', pa ?? '—', pa == null ? 'немає записів' : pa === 0 ? 'сьогодні' : 'днів тому')}<div class="lbl">📞 Батьки</div></div>`);
   $('#todayTiles').innerHTML = tiles.join('');
 }
 
@@ -831,16 +766,14 @@ $('#dayForm').date.addEventListener('change', e => { const d = data.days.find(x 
 const dlg = $('#settings');
 $('#settingsBtn').onclick = () => { $('#sOwner').value = cfg.owner || ''; $('#sRepo').value = cfg.repo || ''; $('#sToken').value = cfg.token || '';
   $('#sGoalSport').value = data.goals.workoutMinPerWeek ?? ''; $('#sGoalWork').value = data.goals.workHoursPerDay ?? ''; $('#sGoalInsta').value = data.goals.instagramMaxPerDay ?? '';
-  $('#sGoalKcal').value = data.goals.kcalPerDay ?? ''; $('#sGoalProtein').value = data.goals.proteinPerDay ?? ''; $('#sGoalSleep').value = data.goals.sleepHours ?? '';
-  $('#sParents').value = (data.goals.parents || []).join(', '); $('#sParentsDays').value = data.goals.parentsEveryDays ?? ''; dlg.showModal(); };
+  $('#sGoalKcal').value = data.goals.kcalPerDay ?? ''; $('#sGoalProtein').value = data.goals.proteinPerDay ?? ''; $('#sGoalSleep').value = data.goals.sleepHours ?? ''; dlg.showModal(); };
 $('#sClose').onclick = () => dlg.close();
 $('#sSave').onclick = () => {
   const before = JSON.stringify(cfg);
   cfg = { owner: $('#sOwner').value.trim(), repo: $('#sRepo').value.trim(), token: $('#sToken').value.trim() };
   LS.set('dash.cfg', cfg); dlg.close();
   const g = { workoutMinPerWeek: +$('#sGoalSport').value || 0, workHoursPerDay: +$('#sGoalWork').value || 0, instagramMaxPerDay: +$('#sGoalInsta').value || 0,
-    kcalPerDay: +$('#sGoalKcal').value || 0, proteinPerDay: +$('#sGoalProtein').value || 0, sleepHours: +$('#sGoalSleep').value || 0,
-    parents: $('#sParents').value.split(',').map(s => s.trim()).filter(Boolean), parentsEveryDays: +$('#sParentsDays').value || 0 };
+    kcalPerDay: +$('#sGoalKcal').value || 0, proteinPerDay: +$('#sGoalProtein').value || 0, sleepHours: +$('#sGoalSleep').value || 0 };
   if(JSON.stringify(cfg) !== before) load().then(() => { if(JSON.stringify(g) !== JSON.stringify(data.goals)) mutate(() => data.goals = g); });
   else if(JSON.stringify(g) !== JSON.stringify(data.goals)) mutate(() => data.goals = g);
 };
